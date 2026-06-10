@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Guía interactiva de conexión de Tomorrow.io para el proyecto de clima Novastar. Configura tu API Key, visualiza pronósticos en tiempo real y ejecuta comandos simulados de SSH.">
+  <title>Tomorrow.io — Asistente de Conexión & Dashboard | Proyecto Weather</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Leaflet Map CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  
+  <!-- Custom Styling -->
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+  <!-- Background Glowing Orbs -->
+  <div class="glow-orb orb-1"></div>
+  <div class="glow-orb orb-2"></div>
+  <div class="glow-orb orb-3"></div>
+
+  <!-- Main Grid Layout -->
+  <div class="app-container">
+    
+    <!-- HEADER -->
+    <header class="main-header glass-card">
+      <div class="header-brand">
+        <i class="fa-solid fa-cloud-bolt brand-icon"></i>
+        <div>
+          <span class="brand-subtitle">Antigravity · Proyecto Weather</span>
+          <h1 class="brand-title">Conexión Tomorrow.io</h1>
+        </div>
+      </div>
+      
+      <!-- System Badges & Indicators -->
+      <div class="header-metrics">
+        <div class="metric-pill">
+          <span class="pulse-indicator orange" id="status-pulse"></span>
+          <span class="metric-label">Estado:</span>
+          <span class="metric-value" id="connection-status">Sin Configurar</span>
+        </div>
+        <div class="metric-pill hide-mobile">
+          <i class="fa-solid fa-location-dot text-blue"></i>
+          <span class="metric-value">F4VV+7PC Chacao</span>
+        </div>
+        <div class="metric-pill hide-mobile">
+          <i class="fa-solid fa-bolt text-green"></i>
+          <span class="metric-value">Plan Free</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- CONTENT GRID -->
+    <main class="main-grid">
+      
+      <!-- LEFT COLUMN: Setup Steps & Info -->
+      <section class="column-left flex-col gap-24">
+        
+        <!-- STEP 1: Registration -->
+        <div class="glass-card step-card" id="step-1-card">
+          <div class="step-header">
+            <span class="step-badge">1</span>
+            <div class="step-title-group">
+              <h2>Crear cuenta en Tomorrow.io</h2>
+              <p>Registro gratuito en menos de 2 minutos</p>
+            </div>
+          </div>
+          <div class="step-content">
+            <p class="description">
+              Para empezar, crea una cuenta de desarrollador. El plan gratuito no requiere tarjeta de crédito e incluye 500 llamadas diarias, lo cual cubre ampliamente el consumo del proyecto (~25 llamadas/día).
+            </p>
+            <div class="url-action-box">
+              <span class="url-text">https://app.tomorrow.io/signup</span>
+              <a href="https://app.tomorrow.io/signup" target="_blank" class="btn btn-primary" id="btn-signup">
+                Registrarse <i class="fa-solid fa-arrow-up-right-from-square"></i>
+              </a>
+            </div>
+            <ul class="bullet-steps">
+              <li><i class="fa-solid fa-circle-check text-green"></i> Ingresa tu correo, nombre y contraseña en el formulario.</li>
+              <li><i class="fa-solid fa-circle-check text-green"></i> Verifica el enlace recibido en tu correo electrónico.</li>
+              <li><i class="fa-solid fa-circle-check text-green"></i> En el onboarding, selecciona <strong>"Personal / Developer"</strong>.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- STEP 2: Obtain API Key -->
+        <div class="glass-card step-card" id="step-2-card">
+          <div class="step-header">
+            <span class="step-badge">2</span>
+            <div class="step-title-group">
+              <h2>Obtener el API Key</h2>
+              <p>Disponible de forma inmediata en el panel de control</p>
+            </div>
+          </div>
+          <div class="step-content">
+            <p class="description">
+              Inicia sesión y dirígete a la sección de desarrollo para copiar tu clave API. Esta clave actúa como contraseña del servicio; trátala de forma segura.
+            </p>
+            <div class="card-tip">
+              <i class="fa-solid fa-circle-info text-blue"></i>
+              <span>Encuéntralo en: <strong>Development → API Keys</strong> o desde el menú superior en Configuración.</span>
+            </div>
+            
+            <!-- Quick Validator / Input Box -->
+            <div class="api-input-wrapper">
+              <label for="api-key-input" class="input-label">Configurar Clave API (TOMORROW_API_KEY)</label>
+              <div class="input-row">
+                <div class="input-field-container">
+                  <i class="fa-solid fa-key input-icon"></i>
+                  <input type="password" id="api-key-input" placeholder="tm_xxxxxxxxxxxxxxxxxxxxxxxx" aria-label="Tomorrow.io API Key">
+                  <button type="button" class="btn-toggle-visibility" id="toggle-key-visibility" title="Mostrar/Ocultar">
+                    <i class="fa-solid fa-eye" id="eye-icon"></i>
+                  </button>
+                </div>
+                <button class="btn btn-accent" id="btn-validate">
+                  Probar & Guardar <i class="fa-solid fa-circle-play"></i>
+                </button>
+              </div>
+              <div class="api-feedback-msg" id="api-feedback"></div>
+              
+              <!-- Quick simulation buttons -->
+              <div class="quick-actions-row">
+                <button class="btn-text-action" id="btn-simulate-success">
+                  <i class="fa-solid fa-wand-magic-sparkles"></i> Usar datos de demostración
+                </button>
+                <button class="btn-text-action text-red" id="btn-clear-key" style="display:none;">
+                  <i class="fa-solid fa-trash-can"></i> Limpiar Key guardada
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 3: Config Units & Variables -->
+        <div class="glass-card step-card" id="step-3-card">
+          <div class="step-header">
+            <span class="step-badge">3</span>
+            <div class="step-title-group">
+              <h2>Configurar Unidades & Variables</h2>
+              <p>Unidades métricas aplicadas para cálculos del motor MAE</p>
+            </div>
+          </div>
+          <div class="step-content">
+            <p class="description">
+              Aunque el código del proyecto fuerza el parámetro <code>"units": "metric"</code>, se recomienda configurar el panel de Tomorrow.io en <strong>Metric</strong> para visualizar los datos en el dashboard de la misma forma.
+            </p>
+            
+            <div class="table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Variable</th>
+                    <th>ID API</th>
+                    <th>Unidad</th>
+                    <th>Rol en el Sistema</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Probabilidad de Lluvia</td>
+                    <td><code>precipitationProbability</code></td>
+                    <td><span class="table-badge badge-blue">%</span></td>
+                    <td>Motor MAE comparativo con ERA5</td>
+                  </tr>
+                  <tr>
+                    <td>Intensidad de Lluvia</td>
+                    <td><code>precipitationIntensity</code></td>
+                    <td><span class="table-badge badge-blue">mm/h</span></td>
+                    <td>Registro en la base de datos SQLite</td>
+                  </tr>
+                  <tr>
+                    <td>Acumulado de Lluvia</td>
+                    <td><code>rainAccumulation</code></td>
+                    <td><span class="table-badge badge-blue">mm</span></td>
+                    <td>Ground truth para modelos predictivos</td>
+                  </tr>
+                  <tr>
+                    <td>Temperatura</td>
+                    <td><code>temperature</code></td>
+                    <td><span class="table-badge badge-green">°C</span></td>
+                    <td>Respaldo (Primaria: ECMWF/MTH310)</td>
+                  </tr>
+                  <tr>
+                    <td>Humedad Relativa</td>
+                    <td><code>humidity</code></td>
+                    <td><span class="table-badge badge-purple">%</span></td>
+                    <td>Logs complementarios de control</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- STEP 4 & 5: Env setup and restart -->
+        <div class="glass-card step-card" id="step-4-card">
+          <div class="step-header">
+            <span class="step-badge">4</span>
+            <div class="step-title-group">
+              <h2>Implementar en Servidor (.env)</h2>
+              <p>Configuración del archivo del sistema en la Raspberry Pi</p>
+            </div>
+          </div>
+          <div class="step-content">
+            <p class="description">
+              Conéctate a la Raspberry Pi e introduce el API Key en el archivo <code>.env</code> en la raíz del proyecto.
+            </p>
+            
+            <div class="code-header">
+              <span>nano ~/novastar-clima/.env</span>
+              <button class="btn-copy" data-target="env-code-1" aria-label="Copiar comando">
+                <i class="fa-regular fa-copy"></i> Copiar
+              </button>
+            </div>
+            <pre class="code-display" id="env-code-1">nano ~/novastar-clima/.env</pre>
+
+            <p class="description" style="margin-top: 14px;">
+              Edita el archivo añadiendo la siguiente variable con tu clave:
+            </p>
+            
+            <div class="code-header">
+              <span>Configuración de Variables</span>
+              <button class="btn-copy" data-target="env-code-2" aria-label="Copiar variables">
+                <i class="fa-regular fa-copy"></i> Copiar
+              </button>
+            </div>
+            <pre class="code-display" id="env-code-2"><span class="code-comment"># Tomorrow.io (pronóstico de lluvia)</span>
+<span class="code-comment"># Plan free: 500 llamadas/día (consumo ~25/día)</span>
+<span class="code-key">TOMORROW_API_KEY</span>=<span class="code-val" id="env-val-preview">tm_TU_CLAVE_AQUI</span></pre>
+          </div>
+        </div>
+
+        <div class="glass-card step-card" id="step-5-card">
+          <div class="step-header">
+            <span class="step-badge">5</span>
+            <div class="step-title-group">
+              <h2>Reiniciar & Verificar Logs</h2>
+              <p>Aplicación de cambios y validación del servicio</p>
+            </div>
+          </div>
+          <div class="step-content">
+            <p class="description">
+              Reinicia los servicios del clima para cargar la nueva configuración y revisa los logs de ejecución.
+            </p>
+            
+            <div class="code-header">
+              <span>Reiniciar Servicios</span>
+              <button class="btn-copy" data-target="restart-code" aria-label="Copiar reiniciar">
+                <i class="fa-regular fa-copy"></i> Copiar
+              </button>
+            </div>
+            <pre class="code-display" id="restart-code">sudo systemctl restart novastar-forecast novastar-rules</pre>
+
+            <div class="code-header" style="margin-top: 14px;">
+              <span>Ver logs en tiempo real</span>
+              <button class="btn-copy" data-target="logs-code" aria-label="Copiar ver logs">
+                <i class="fa-regular fa-copy"></i> Copiar
+              </button>
+            </div>
+            <pre class="code-display" id="logs-code">sudo journalctl -u novastar-forecast -f</pre>
+
+            <div class="card-tip ok-tip" style="margin-top: 14px;">
+              <i class="fa-solid fa-circle-check text-green"></i>
+              <span>El motor MAE se activa automáticamente para selección adaptativa tras acumular 30 eventos de lluvia detectados.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- PROJECT CONFIG REFERENCES -->
+        <div class="glass-card step-card" id="step-ref-card">
+          <div class="step-header">
+            <span class="step-badge done"><i class="fa-solid fa-check"></i></span>
+            <div class="step-title-group">
+              <h2>Datos de Configuración del Proyecto</h2>
+              <p>Parámetros espaciales e información de referencia</p>
+            </div>
+          </div>
+          <div class="step-content">
+            <ul class="ref-grid">
+              <li>
+                <span class="ref-label">Ubicación</span>
+                <span class="ref-value">Edificio Valmy, Chacao, Caracas</span>
+              </li>
+              <li>
+                <span class="ref-label">Latitud / Longitud</span>
+                <span class="ref-value" id="coords-val">10.493012, -66.855609</span>
+              </li>
+              <li>
+                <span class="ref-label">Timezone</span>
+                <span class="ref-value">America/Caracas (UTC-4)</span>
+              </li>
+              <li>
+                <span class="ref-label">Horizonte Pronóstico</span>
+                <span class="ref-value">72 horas (t-24h y t-48h en comparación MAE)</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- RIGHT COLUMN: Dashboard & Terminal Simulator -->
+      <section class="column-right flex-col gap-24">
+        
+        <!-- INTERACTIVE LIVE TESTER & WEATHER VIEW -->
+        <div class="glass-card live-dashboard-card">
+          <div class="card-section-title">
+            <i class="fa-solid fa-tv text-accent"></i>
+            <h2>Dashboard en Tiempo Real (Prueba)</h2>
+          </div>
+          
+          <!-- State 1: Awaiting config -->
+          <div class="live-setup-fallback" id="weather-fallback-view">
+            <div class="fallback-icon-container">
+              <i class="fa-solid fa-cloud-sun-rain text-blue pulse-slow"></i>
+            </div>
+            <h3>Esperando Validación</h3>
+            <p>Introduce tu API Key en el <strong>Paso 2</strong> o haz clic en <strong>Usar datos de demostración</strong> para visualizar el pronóstico meteorológico interactivo de Chacao.</p>
+          </div>
+
+          <!-- State 2: Active dashboard -->
+          <div class="live-weather-view" id="weather-active-view" style="display: none;">
+            
+            <!-- Grid of current conditions -->
+            <div class="current-weather-grid">
+              
+              <!-- Temp card -->
+              <div class="weather-subcard glass-card">
+                <span class="subcard-label">Temperatura</span>
+                <div class="subcard-main">
+                  <span class="subcard-value" id="current-temp">--</span>
+                  <span class="subcard-unit">°C</span>
+                </div>
+                <span class="subcard-footer"><i class="fa-solid fa-temperature-half text-orange"></i> Sensor Respaldo</span>
+              </div>
+              
+              <!-- Rain probability card -->
+              <div class="weather-subcard glass-card">
+                <span class="subcard-label">Probabilidad Lluvia</span>
+                <div class="subcard-main">
+                  <span class="subcard-value" id="current-rain-prob">--</span>
+                  <span class="subcard-unit">%</span>
+                </div>
+                <span class="subcard-footer"><i class="fa-solid fa-umbrella text-blue"></i> Modelo Adaptativo</span>
+              </div>
+
+              <!-- Rain intensity card -->
+              <div class="weather-subcard glass-card">
+                <span class="subcard-label">Intensidad Lluvia</span>
+                <div class="subcard-main">
+                  <span class="subcard-value" id="current-rain-int">--</span>
+                  <span class="subcard-unit">mm/h</span>
+                </div>
+                <span class="subcard-footer"><i class="fa-solid fa-droplet text-blue"></i> Guardado en SQLite</span>
+              </div>
+
+              <!-- Humidity card -->
+              <div class="weather-subcard glass-card">
+                <span class="subcard-label">Humedad</span>
+                <div class="subcard-main">
+                  <span class="subcard-value" id="current-humidity">--</span>
+                  <span class="subcard-unit">%</span>
+                </div>
+                <span class="subcard-footer"><i class="fa-solid fa-water text-purple"></i> Log de Control</span>
+              </div>
+            </div>
+
+            <!-- Forecast Chart container -->
+            <div class="chart-container-wrapper glass-card">
+              <div class="chart-header">
+                <h3>Pronóstico de Lluvia y Temperatura (Próximas 24 Horas)</h3>
+                <span class="chart-info-label" id="forecast-source-label">Tomorrow.io API</span>
+              </div>
+              <div class="chart-canvas-holder">
+                <canvas id="forecastChart"></canvas>
+              </div>
+            </div>
+            
+          </div>
+        </div>
+
+        <!-- INTERACTIVE MAP CONTAINER -->
+        <div class="glass-card map-card">
+          <div class="card-section-title">
+            <i class="fa-solid fa-map-location-dot text-green"></i>
+            <h2>Estación Climatológica: Edificio Valmy</h2>
+          </div>
+          <div class="map-wrapper">
+            <div id="leaflet-map"></div>
+            <div class="map-coordinates-overlay">
+              <i class="fa-solid fa-crosshairs"></i> Lat: 10.493012, Lon: -66.855609
+            </div>
+          </div>
+        </div>
+
+        <!-- TERMINAL SIMULATOR -->
+        <div class="terminal-card glass-card">
+          <div class="terminal-header">
+            <div class="terminal-buttons">
+              <span class="t-btn t-close"></span>
+              <span class="t-btn t-min"></span>
+              <span class="t-btn t-max"></span>
+            </div>
+            <span class="terminal-title"><i class="fa-solid fa-terminal"></i> Terminal SSH: pi@novastar-clima:~</span>
+            <div class="terminal-status-indicator">
+              <span class="status-dot green" id="terminal-dot"></span>
+              <span id="terminal-status-text">conectado</span>
+            </div>
+          </div>
+          <div class="terminal-body" id="terminal-screen" role="log" aria-live="polite">
+            <div class="terminal-line text-muted">Sesión SSH iniciada el 2026-06-07 a las 13:13:39 (America/Caracas)</div>
+            <div class="terminal-line text-muted">Escribe 'help' para ver una lista de comandos disponibles.</div>
+            <div class="terminal-line text-yellow">Carga del sistema: 0.12, Memoria libre: 760MB, Temperatura CPU: 47.8°C</div>
+            <div class="terminal-line"><span class="prompt">pi@novastar-clima:~ $</span><span class="cmd-echo"></span></div>
+          </div>
+          <div class="terminal-input-row">
+            <span class="prompt-input">pi@novastar-clima:~ $</span>
+            <input type="text" id="terminal-keyboard" aria-label="Terminal input prompt" autofocus autocomplete="off" spellcheck="false">
+          </div>
+        </div>
+
+      </section>
+      
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="main-footer glass-card">
+      <p>Antigravity &copy; 2026 · Proyecto Weather · Edificio Valmy, Chacao, Caracas, Venezuela</p>
+      <div class="footer-links">
+        <a href="https://docs.tomorrow.io/reference/api-overview" target="_blank" rel="noopener noreferrer"><i class="fa-solid fa-book"></i> Documentación API Tomorrow.io</a>
+      </div>
+    </footer>
+    
+  </div>
+
+  <!-- Leaflet Map JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- Application JS -->
+  <script src="app.js"></script>
+
+</body>
+</html>

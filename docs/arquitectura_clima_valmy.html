@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arquitectura del Sistema — Clima Valmy</title>
+<style>
+  :root {
+    --rpi:    #2563eb;  --rpi-l:    #dbeafe;
+    --do:     #7c3aed;  --do-l:     #ede9fe;
+    --api:    #059669;  --api-l:    #d1fae5;
+    --hw:     #d97706;  --hw-l:     #fef3c7;
+    --vnnox:  #0891b2;  --vnnox-l:  #cffafe;
+    --screen: #dc2626;  --screen-l: #fee2e2;
+    --dark:   #0f172a;
+    --mid:    #334155;
+    --light:  #f8fafc;
+    --border: #e2e8f0;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: #f1f5f9; color: var(--dark); }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--dark);
+    color: #fff;
+    padding: 28px 40px 22px;
+    display: flex; align-items: center; gap: 20px;
+  }
+  header .logo { font-size: 2rem; }
+  header h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: -.5px; }
+  header p  { font-size: .85rem; color: #94a3b8; margin-top: 3px; }
+  .pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .pill {
+    font-size: .72rem; font-weight: 600; padding: 3px 10px; border-radius: 999px;
+    letter-spacing: .3px; text-transform: uppercase;
+  }
+  .pill-rpi    { background: var(--rpi-l);    color: var(--rpi); }
+  .pill-do     { background: var(--do-l);     color: var(--do); }
+  .pill-api    { background: var(--api-l);    color: var(--api); }
+  .pill-hw     { background: var(--hw-l);     color: var(--hw); }
+  .pill-vnnox  { background: var(--vnnox-l);  color: var(--vnnox); }
+  .pill-screen { background: var(--screen-l); color: var(--screen); }
+
+  /* ── NAV ── */
+  nav {
+    background: #1e293b;
+    padding: 0 40px;
+    display: flex; gap: 0; overflow-x: auto;
+  }
+  nav a {
+    color: #94a3b8; text-decoration: none; font-size: .82rem; font-weight: 500;
+    padding: 12px 16px; white-space: nowrap; border-bottom: 3px solid transparent;
+    transition: all .15s;
+  }
+  nav a:hover { color: #fff; }
+  nav a.active { color: #fff; border-bottom-color: var(--rpi); }
+
+  /* ── LAYOUT ── */
+  main { max-width: 1300px; margin: 0 auto; padding: 32px 24px; }
+  section { margin-bottom: 48px; }
+  h2 {
+    font-size: 1.15rem; font-weight: 700; color: var(--mid);
+    border-left: 4px solid var(--rpi); padding-left: 12px; margin-bottom: 20px;
+  }
+  h3 { font-size: .95rem; font-weight: 600; color: var(--mid); margin-bottom: 10px; }
+
+  /* ── CARDS ── */
+  .card {
+    background: #fff; border: 1px solid var(--border);
+    border-radius: 12px; padding: 20px 24px; box-shadow: 0 1px 4px rgba(0,0,0,.05);
+  }
+
+  /* ══════════════════════════════════════════════
+     DIAGRAMA PRINCIPAL
+  ══════════════════════════════════════════════ */
+  .arch-diagram {
+    display: grid;
+    grid-template-columns: 1fr 60px 1fr 60px 1fr;
+    grid-template-rows: auto auto auto auto;
+    gap: 0;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px 24px;
+    overflow-x: auto;
+  }
+
+  /* columnas */
+  .col-hw    { grid-column: 1; }
+  .col-arr1  { grid-column: 2; display: flex; align-items: center; justify-content: center; }
+  .col-rpi   { grid-column: 3; }
+  .col-arr2  { grid-column: 4; display: flex; align-items: center; justify-content: center; }
+  .col-do    { grid-column: 5; }
+
+  /* layer labels */
+  .layer-label {
+    font-size: .68rem; font-weight: 700; letter-spacing: 1px; text-transform: uppercase;
+    text-align: center; padding: 6px 0 14px; color: #94a3b8;
+  }
+
+  /* boxes */
+  .arch-box {
+    border-radius: 10px; padding: 12px 14px; margin-bottom: 10px;
+    border: 1.5px solid; font-size: .82rem; line-height: 1.45;
+  }
+  .arch-box .bname { font-weight: 700; font-size: .88rem; margin-bottom: 4px; }
+  .arch-box .btag  { font-size: .7rem; font-weight: 600; opacity: .7; }
+  .arch-box ul     { margin: 5px 0 0 12px; }
+  .arch-box li     { font-size: .78rem; color: var(--mid); }
+
+  .box-hw     { background: var(--hw-l);     border-color: var(--hw);     color: var(--hw); }
+  .box-vnnox  { background: var(--vnnox-l);  border-color: var(--vnnox);  color: var(--vnnox); }
+  .box-rpi    { background: var(--rpi-l);    border-color: var(--rpi);    color: var(--rpi); }
+  .box-api    { background: var(--api-l);    border-color: var(--api);    color: var(--api); }
+  .box-do     { background: var(--do-l);     border-color: var(--do);     color: var(--do); }
+  .box-screen { background: var(--screen-l); border-color: var(--screen); color: var(--screen); }
+  .box-db     { background: #f0fdf4; border-color: #22c55e; color: #15803d; }
+
+  /* arrows */
+  .arr {
+    font-size: 1.6rem; color: #94a3b8; writing-mode: horizontal-tb;
+  }
+  .arr-down { display: block; text-align: center; color: #94a3b8; font-size: 1.3rem; margin: 4px 0; }
+
+  /* api sources row */
+  .api-sources {
+    display: flex; gap: 10px; flex-direction: column;
+  }
+
+  /* ══════════════════════════════════════════════
+     HARDWARE TABLE
+  ══════════════════════════════════════════════ */
+  table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+  thead tr { background: var(--dark); color: #fff; }
+  thead th { padding: 10px 14px; text-align: left; font-weight: 600; font-size: .78rem; letter-spacing: .3px; }
+  tbody tr:nth-child(even) { background: #f8fafc; }
+  tbody tr:hover { background: #eff6ff; }
+  td { padding: 9px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  td:first-child { font-weight: 600; }
+  .badge {
+    display: inline-block; font-size: .68rem; font-weight: 700; padding: 2px 8px;
+    border-radius: 999px; text-transform: uppercase; letter-spacing: .3px;
+  }
+  .b-rpi    { background: var(--rpi-l);    color: var(--rpi); }
+  .b-do     { background: var(--do-l);     color: var(--do); }
+  .b-hw     { background: var(--hw-l);     color: var(--hw); }
+  .b-api    { background: var(--api-l);    color: var(--api); }
+  .b-vnnox  { background: var(--vnnox-l);  color: var(--vnnox); }
+
+  /* ══════════════════════════════════════════════
+     FLOW STEPS
+  ══════════════════════════════════════════════ */
+  .flow-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px;
+  }
+  .flow-step {
+    background: #fff; border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px 18px; position: relative;
+  }
+  .step-num {
+    position: absolute; top: -10px; left: 14px;
+    background: var(--rpi); color: #fff; font-size: .72rem; font-weight: 700;
+    padding: 2px 9px; border-radius: 999px;
+  }
+  .step-num.green  { background: var(--api); }
+  .step-num.purple { background: var(--do); }
+  .step-num.orange { background: var(--hw); }
+  .step-num.cyan   { background: var(--vnnox); }
+  .step-num.red    { background: var(--screen); }
+  .flow-step h4 { font-size: .88rem; font-weight: 700; margin: 6px 0 6px; }
+  .flow-step p  { font-size: .79rem; color: var(--mid); line-height: 1.5; }
+  .flow-arrow   { font-size: .78rem; color: #94a3b8; margin-top: 6px; font-family: monospace; background: #f1f5f9; padding: 4px 8px; border-radius: 5px; }
+
+  /* ══════════════════════════════════════════════
+     SCHEDULE
+  ══════════════════════════════════════════════ */
+  .sched-grid {
+    display: grid; grid-template-columns: 130px 1fr 1fr 1fr; gap: 1px;
+    background: var(--border); border-radius: 10px; overflow: hidden;
+  }
+  .sched-head { background: var(--dark); color: #fff; font-size: .75rem; font-weight: 700; padding: 8px 12px; letter-spacing: .3px; }
+  .sched-cell { background: #fff; font-size: .8rem; padding: 9px 12px; vertical-align: top; }
+  .sched-cell.time { font-weight: 700; font-family: monospace; background: #f8fafc; }
+  code { background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-size: .78rem; font-family: 'Consolas', monospace; color: #1e40af; }
+
+  /* ══════════════════════════════════════════════
+     DB SCHEMA PILLS
+  ══════════════════════════════════════════════ */
+  .db-tables { display: flex; gap: 10px; flex-wrap: wrap; }
+  .db-table {
+    background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px;
+    padding: 10px 14px; font-size: .8rem; min-width: 160px;
+  }
+  .db-table .tname { font-weight: 700; color: #15803d; font-size: .85rem; margin-bottom: 5px; }
+  .db-table .tcol  { color: var(--mid); font-size: .75rem; margin: 1px 0; font-family: monospace; }
+
+  /* ══════════════════════════════════════════════
+     SCRIPTS LIST
+  ══════════════════════════════════════════════ */
+  .scripts-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px;
+  }
+  .script-card {
+    border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+  }
+  .script-head {
+    padding: 10px 14px; display: flex; align-items: center; gap: 10px;
+  }
+  .script-icon { font-size: 1.1rem; }
+  .script-name { font-weight: 700; font-size: .88rem; }
+  .script-where { font-size: .72rem; opacity: .75; }
+  .script-body { padding: 10px 14px; font-size: .79rem; color: var(--mid); line-height: 1.5; background: #fff; }
+  .script-body strong { color: var(--dark); }
+
+  .sh-rpi    { background: var(--rpi-l); color: var(--rpi); }
+  .sh-do     { background: var(--do-l);  color: var(--do); }
+  .sh-vnnox  { background: var(--vnnox-l); color: var(--vnnox); }
+
+  /* ══════════════════════════════════════════════
+     FOOTER
+  ══════════════════════════════════════════════ */
+  footer {
+    background: var(--dark); color: #64748b; text-align: center;
+    padding: 18px; font-size: .78rem; margin-top: 40px;
+  }
+  footer strong { color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🌦️</div>
+  <div>
+    <h1>Arquitectura del Sistema — Clima Valmy</h1>
+    <p>Edificio Valmy · Av. Francisco de Miranda · Chacao · Caracas</p>
+    <div class="pills">
+      <span class="pill pill-hw">Hardware</span>
+      <span class="pill pill-vnnox">VNNOX / TB60</span>
+      <span class="pill pill-rpi">Raspberry Pi</span>
+      <span class="pill pill-api">APIs Externas</span>
+      <span class="pill pill-do">DigitalOcean</span>
+      <span class="pill pill-screen">Pantalla LED</span>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <a href="#diagrama" class="active">Diagrama</a>
+  <a href="#hardware">Hardware</a>
+  <a href="#software">Software</a>
+  <a href="#flujos">Flujos de Datos</a>
+  <a href="#bd">Base de Datos</a>
+  <a href="#cronograma">Cronograma</a>
+  <a href="#pendientes">Pendientes</a>
+</nav>
+
+<main>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- DIAGRAMA PRINCIPAL                          -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section id="diagrama">
+    <h2>Diagrama General de Arquitectura</h2>
+    <div class="card" style="padding:28px; overflow-x:auto;">
+      <svg viewBox="0 0 1100 680" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:1100px;display:block;margin:auto;" font-family="'Segoe UI',system-ui,sans-serif">
+
+        <!-- ── FONDO CAPAS ────────────────────────────── -->
+        <rect x="10"  y="40"  width="190" height="620" rx="12" fill="#fef9f0" stroke="#fde68a" stroke-width="1.5"/>
+        <rect x="220" y="40"  width="220" height="620" rx="12" fill="#f0f4ff" stroke="#bfdbfe" stroke-width="1.5"/>
+        <rect x="460" y="40"  width="270" height="620" rx="12" fill="#f0f9ff" stroke="#bae6fd" stroke-width="1.5"/>
+        <rect x="750" y="40"  width="180" height="620" rx="12" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.5"/>
+        <rect x="950" y="40"  width="140" height="620" rx="12" fill="#fef2f2" stroke="#fecaca" stroke-width="1.5"/>
+
+        <!-- ── LAYER LABELS ───────────────────────────── -->
+        <text x="105"  y="30" text-anchor="middle" font-size="10" fill="#92400e" font-weight="700" letter-spacing="1">HARDWARE LOCAL</text>
+        <text x="330"  y="30" text-anchor="middle" font-size="10" fill="#1e40af" font-weight="700" letter-spacing="1">RASPBERRY PI</text>
+        <text x="595"  y="30" text-anchor="middle" font-size="10" fill="#0369a1" font-weight="700" letter-spacing="1">APIs EXTERNAS</text>
+        <text x="840"  y="30" text-anchor="middle" font-size="10" fill="#5b21b6" font-weight="700" letter-spacing="1">DIGITALOCEAN</text>
+        <text x="1020" y="30" text-anchor="middle" font-size="10" fill="#991b1b" font-weight="700" letter-spacing="1">PANTALLA</text>
+
+        <!-- ═══════════ HARDWARE ═══════════ -->
+        <!-- MTH310 -->
+        <rect x="25" y="60" width="160" height="70" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+        <text x="105" y="82" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">🌡️ MTH310</text>
+        <text x="105" y="98" text-anchor="middle" font-size="10" fill="#78350f">Sensor Temperatura</text>
+        <text x="105" y="112" text-anchor="middle" font-size="10" fill="#78350f">+ Humedad · RS-485</text>
+        <text x="105" y="123" text-anchor="middle" font-size="9" fill="#a16207">Actualiza cada 10 min</text>
+
+        <!-- Arrow MTH310 → TB60 -->
+        <line x1="105" y1="130" x2="105" y2="160" stroke="#d97706" stroke-width="2" marker-end="url(#arrowOrange)"/>
+        <text x="115" y="148" font-size="9" fill="#d97706">RS-485</text>
+
+        <!-- TB60 -->
+        <rect x="25" y="162" width="160" height="80" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.5"/>
+        <text x="105" y="184" text-anchor="middle" font-size="12" font-weight="700" fill="#164e63">📺 Taurus TB60</text>
+        <text x="105" y="200" text-anchor="middle" font-size="10" fill="#155e75">Android · REST API</text>
+        <text x="105" y="214" text-anchor="middle" font-size="10" fill="#155e75">Puerto 7000</text>
+        <text x="105" y="226" text-anchor="middle" font-size="9" fill="#0891b2">IP fija en LAN</text>
+
+        <!-- Arrow TB60 → VNNOX -->
+        <line x1="105" y1="242" x2="105" y2="272" stroke="#0891b2" stroke-width="2" marker-end="url(#arrowCyan)"/>
+        <text x="115" y="260" font-size="9" fill="#0891b2">LAN / WiFi</text>
+
+        <!-- VNNOX -->
+        <rect x="25" y="274" width="160" height="70" rx="8" fill="#cffafe" stroke="#0891b2" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="105" y="296" text-anchor="middle" font-size="11" font-weight="700" fill="#164e63">☁️ VNNOX Cloud</text>
+        <text x="105" y="311" text-anchor="middle" font-size="10" fill="#155e75">ysfapi.vnnox.com</text>
+        <text x="105" y="325" text-anchor="middle" font-size="9" fill="#0891b2">Gestión + Sensor API</text>
+
+        <!-- RPi hardware -->
+        <rect x="25" y="500" width="160" height="65" rx="8" fill="#fef3c7" stroke="#d97706" stroke-width="1.5"/>
+        <text x="105" y="522" text-anchor="middle" font-size="12" font-weight="700" fill="#92400e">🖥️ Raspberry Pi</text>
+        <text x="105" y="538" text-anchor="middle" font-size="10" fill="#78350f">RPi 4 · Linux</text>
+        <text x="105" y="552" text-anchor="middle" font-size="10" fill="#78350f">Python 3 · SQLite</text>
+
+        <!-- ═══════════ RASPBERRY PI SCRIPTS ═══════════ -->
+        <!-- sensor_ingest -->
+        <rect x="235" y="60" width="190" height="65" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="330" y="83" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">sensor_ingest_vnnox.py</text>
+        <text x="330" y="98" text-anchor="middle" font-size="10" fill="#1d4ed8">Lee VNNOX Cloud API</text>
+        <text x="330" y="112" text-anchor="middle" font-size="10" fill="#1d4ed8">↳ Fallback TB60 local</text>
+
+        <!-- forecast_module -->
+        <rect x="235" y="155" width="190" height="65" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="330" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">forecast_module_v2.py</text>
+        <text x="330" y="193" text-anchor="middle" font-size="10" fill="#1d4ed8">Consulta Open-Meteo</text>
+        <text x="330" y="207" text-anchor="middle" font-size="10" fill="#1d4ed8">+ Tomorrow.io (72h)</text>
+
+        <!-- rules_engine -->
+        <rect x="235" y="250" width="190" height="65" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="330" y="273" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">rules_engine_v2.py</text>
+        <text x="330" y="288" text-anchor="middle" font-size="10" fill="#1d4ed8">Calcula MAE · Selección</text>
+        <text x="330" y="302" text-anchor="middle" font-size="10" fill="#1d4ed8">adaptiva de fuente</text>
+
+        <!-- SQLite DB -->
+        <rect x="235" y="345" width="190" height="65" rx="8" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
+        <text x="330" y="368" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">🗄️ SQLite</text>
+        <text x="330" y="383" text-anchor="middle" font-size="10" fill="#166534">clima_chacao_v2.db</text>
+        <text x="330" y="397" text-anchor="middle" font-size="10" fill="#166534">7 tablas · RPi local</text>
+
+        <!-- data_pusher -->
+        <rect x="235" y="440" width="190" height="65" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="330" y="463" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">data_pusher.py</text>
+        <text x="330" y="478" text-anchor="middle" font-size="10" fill="#1d4ed8">POST → DigitalOcean API</text>
+        <text x="330" y="492" text-anchor="middle" font-size="10" fill="#1d4ed8">HTTPS · X-Weather-Token</text>
+
+        <!-- weather_comparison_server -->
+        <rect x="235" y="535" width="190" height="65" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="330" y="555" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">weather_comparison</text>
+        <text x="330" y="570" text-anchor="middle" font-size="10" fill="#1d4ed8">_server.py</text>
+        <text x="330" y="585" text-anchor="middle" font-size="10" fill="#1d4ed8">Flask · localhost:8080</text>
+
+        <!-- ═══════════ APIS EXTERNAS ═══════════ -->
+        <!-- Open-Meteo -->
+        <rect x="475" y="155" width="240" height="70" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+        <text x="595" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">🌍 Open-Meteo</text>
+        <text x="595" y="193" text-anchor="middle" font-size="10" fill="#047857">ECMWF IFS 0.25° · Gratis</text>
+        <text x="595" y="207" text-anchor="middle" font-size="10" fill="#047857">Sin API key · models=ecmwf_ifs025</text>
+
+        <!-- Tomorrow.io -->
+        <rect x="475" y="255" width="240" height="70" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.5"/>
+        <text x="595" y="278" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">🛰️ Tomorrow.io</text>
+        <text x="595" y="293" text-anchor="middle" font-size="10" fill="#047857">ML + Satélite · 500 llamadas/día</text>
+        <text x="595" y="307" text-anchor="middle" font-size="10" fill="#047857">API key req. · units: metric → °C</text>
+
+        <!-- ERA5 Reanalysis -->
+        <rect x="475" y="355" width="240" height="70" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <rect x="475" y="60"  width="240" height="70" rx="8" fill="#d1fae5" stroke="#059669" stroke-width="1.5" stroke-dasharray="5,3"/>
+        <text x="595" y="83"  text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">☁️ VNNOX Cloud API</text>
+        <text x="595" y="98"  text-anchor="middle" font-size="10" fill="#047857">ysfapi.vnnox.com</text>
+        <text x="595" y="112" text-anchor="middle" font-size="10" fill="#047857">Sensor MTH310 vía TB60</text>
+
+        <text x="595" y="378" text-anchor="middle" font-size="11" font-weight="700" fill="#065f46">📊 ERA5 Reanalysis</text>
+        <text x="595" y="393" text-anchor="middle" font-size="10" fill="#047857">Open-Meteo Archive · ~5 días delay</text>
+        <text x="595" y="407" text-anchor="middle" font-size="10" fill="#047857">Ground truth lluvia · cálculo MAE</text>
+
+        <!-- ═══════════ DIGITALOCEAN ═══════════ -->
+        <!-- Node.js Express -->
+        <rect x="765" y="60" width="155" height="70" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+        <text x="842" y="83"  text-anchor="middle" font-size="11" font-weight="700" fill="#4c1d95">⚡ Node.js</text>
+        <text x="842" y="98"  text-anchor="middle" font-size="10" fill="#5b21b6">Express · API REST</text>
+        <text x="842" y="112" text-anchor="middle" font-size="10" fill="#5b21b6">Easypanel · Traefik SSL</text>
+
+        <!-- PostgreSQL -->
+        <rect x="765" y="160" width="155" height="70" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+        <text x="842" y="183" text-anchor="middle" font-size="11" font-weight="700" fill="#4c1d95">🐘 PostgreSQL</text>
+        <text x="842" y="198" text-anchor="middle" font-size="10" fill="#5b21b6">BD centralizada</text>
+        <text x="842" y="212" text-anchor="middle" font-size="10" fill="#5b21b6">copa2026 Droplet</text>
+
+        <!-- Dashboard web -->
+        <rect x="765" y="260" width="155" height="70" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+        <text x="842" y="283" text-anchor="middle" font-size="11" font-weight="700" fill="#4c1d95">🌐 Dashboard</text>
+        <text x="842" y="298" text-anchor="middle" font-size="10" fill="#5b21b6">clima.centauroads.com</text>
+        <text x="842" y="312" text-anchor="middle" font-size="10" fill="#5b21b6">HTTPS · Auth copa2026</text>
+
+        <!-- GitHub+Easypanel -->
+        <rect x="765" y="360" width="155" height="70" rx="8" fill="#ede9fe" stroke="#7c3aed" stroke-width="1.5"/>
+        <text x="842" y="383" text-anchor="middle" font-size="11" font-weight="700" fill="#4c1d95">🚀 GitHub</text>
+        <text x="842" y="398" text-anchor="middle" font-size="10" fill="#5b21b6">→ Easypanel deploy</text>
+        <text x="842" y="412" text-anchor="middle" font-size="10" fill="#5b21b6">Auto-SSL Traefik</text>
+
+        <!-- ═══════════ PANTALLA ═══════════ -->
+        <rect x="965" y="60" width="115" height="190" rx="8" fill="#fee2e2" stroke="#dc2626" stroke-width="1.5"/>
+        <text x="1022" y="100" text-anchor="middle" font-size="20">📺</text>
+        <text x="1022" y="120" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">Pantalla LED</text>
+        <text x="1022" y="136" text-anchor="middle" font-size="10" fill="#b91c1c">NovaStar</text>
+        <text x="1022" y="152" text-anchor="middle" font-size="10" fill="#b91c1c">06:00 – 23:59</text>
+        <text x="1022" y="168" text-anchor="middle" font-size="10" fill="#b91c1c">Contenido</text>
+        <text x="1022" y="182" text-anchor="middle" font-size="10" fill="#b91c1c">automático</text>
+        <text x="1022" y="196" text-anchor="middle" font-size="9" fill="#dc2626">vía VNNOX</text>
+
+        <!-- ═══════════ ARROWS ═══════════ -->
+        <!-- VNNOX Cloud → sensor_ingest -->
+        <line x1="185" y1="309" x2="233" y2="92" stroke="#0891b2" stroke-width="1.5" stroke-dasharray="6,3" marker-end="url(#arrowCyan)"/>
+
+        <!-- TB60 → sensor_ingest (fallback) -->
+        <line x1="185" y1="202" x2="233" y2="92" stroke="#0891b2" stroke-width="1.5" stroke-dasharray="3,3" marker-end="url(#arrowCyan)"/>
+        <text x="205" y="140" font-size="9" fill="#0891b2" transform="rotate(-35,205,140)">fallback</text>
+
+        <!-- sensor_ingest → SQLite -->
+        <line x1="330" y1="125" x2="330" y2="343" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+        <!-- forecast_module → SQLite -->
+        <line x1="340" y1="220" x2="340" y2="343" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+        <!-- rules_engine → SQLite -->
+        <line x1="350" y1="315" x2="350" y2="343" stroke="#2563eb" stroke-width="1.5" marker-end="url(#arrowBlue)"/>
+
+        <!-- SQLite → data_pusher -->
+        <line x1="330" y1="410" x2="330" y2="438" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrowGreen)"/>
+
+        <!-- SQLite → weather_comparison -->
+        <line x1="350" y1="410" x2="350" y2="533" stroke="#22c55e" stroke-width="1.5" marker-end="url(#arrowGreen)"/>
+
+        <!-- Open-Meteo → forecast_module -->
+        <line x1="473" y1="190" x2="427" y2="190" stroke="#059669" stroke-width="1.5" marker-end="url(#arrowGreen2)"/>
+
+        <!-- Tomorrow.io → forecast_module -->
+        <line x1="473" y1="290" x2="427" y2="210" stroke="#059669" stroke-width="1.5" marker-end="url(#arrowGreen2)"/>
+
+        <!-- ERA5 → rules_engine -->
+        <line x1="473" y1="390" x2="427" y2="300" stroke="#059669" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowGreen2)"/>
+
+        <!-- VNNOX API (middle) → sensor_ingest -->
+        <line x1="473" y1="95" x2="427" y2="92" stroke="#059669" stroke-width="1.5" marker-end="url(#arrowGreen2)"/>
+
+        <!-- data_pusher → Node.js DO -->
+        <line x1="427" y1="472" x2="763" y2="150" stroke="#7c3aed" stroke-width="2" stroke-dasharray="7,3" marker-end="url(#arrowPurple)"/>
+        <text x="580" y="450" font-size="9" fill="#7c3aed">HTTPS POST</text>
+
+        <!-- Node.js → PostgreSQL -->
+        <line x1="842" y1="130" x2="842" y2="158" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+        <!-- Node.js → Dashboard -->
+        <line x1="842" y1="230" x2="842" y2="258" stroke="#7c3aed" stroke-width="1.5" marker-end="url(#arrowPurple)"/>
+
+        <!-- GitHub → Easypanel → Node.js -->
+        <path d="M 842 358 Q 842 340 842 232" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="5,3" fill="none" marker-end="url(#arrowPurple)"/>
+
+        <!-- rules_engine → TB60/VNNOX content -->
+        <line x1="427" y1="283" x2="473" y2="130" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowRed)"/>
+        <text x="455" y="200" font-size="9" fill="#dc2626" transform="rotate(-70,455,200)">contenido</text>
+
+        <!-- TB60 → Pantalla -->
+        <line x1="185" y1="175" x2="963" y2="140" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arrowRed)"/>
+        <text x="590" y="125" font-size="9" fill="#dc2626">VNNOX / NovaStar Display</text>
+
+        <!-- ═══════════ LEYENDA ═══════════ -->
+        <rect x="25" y="605" width="1065" height="40" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+        <line x1="40"  y1="625" x2="70"  y2="625" stroke="#2563eb" stroke-width="2"/>
+        <text x="75"  y="629" font-size="10" fill="#334155">Flujo de datos principal</text>
+        <line x1="200" y1="625" x2="230" y2="625" stroke="#2563eb" stroke-width="2" stroke-dasharray="5,3"/>
+        <text x="235" y="629" font-size="10" fill="#334155">Flujo secundario / fallback</text>
+        <line x1="400" y1="625" x2="430" y2="625" stroke="#dc2626" stroke-width="2" stroke-dasharray="4,3"/>
+        <text x="435" y="629" font-size="10" fill="#334155">Publicación contenido pantalla</text>
+        <line x1="640" y1="625" x2="670" y2="625" stroke="#7c3aed" stroke-width="2" stroke-dasharray="7,3"/>
+        <text x="675" y="629" font-size="10" fill="#334155">Sincronización HTTPS → DigitalOcean</text>
+        <circle cx="900" cy="625" r="5" fill="#f0fdf4" stroke="#22c55e" stroke-width="1.5"/>
+        <text x="910" y="629" font-size="10" fill="#334155">SQLite (fuente de verdad local)</text>
+
+        <!-- ARROW MARKERS -->
+        <defs>
+          <marker id="arrowBlue"   markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#2563eb"/>
+          </marker>
+          <marker id="arrowGreen"  markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#22c55e"/>
+          </marker>
+          <marker id="arrowGreen2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#059669"/>
+          </marker>
+          <marker id="arrowPurple" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#7c3aed"/>
+          </marker>
+          <marker id="arrowOrange" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#d97706"/>
+          </marker>
+          <marker id="arrowCyan"   markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#0891b2"/>
+          </marker>
+          <marker id="arrowRed"    markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+            <path d="M0,0 L0,6 L8,3 z" fill="#dc2626"/>
+          </marker>
+        </defs>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- HARDWARE                                    -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section id="hardware">
+    <h2>Inventario de Hardware</h2>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table>
+        <thead>
+          <tr>
+            <th>Componente</th><th>Modelo / Descripción</th><th>Ubicación</th>
+            <th>Rol en el Sistema</th><th>Conexión</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Sensor Clima</td>
+            <td>NovaStar MTH310<br><small>Temp + Humedad (NO mide lluvia)</small></td>
+            <td>Edificio Valmy</td>
+            <td>Mide temperatura real (°C) y humedad relativa (%) cada 10 min</td>
+            <td><span class="badge b-hw">RS-485</span> → TB60</td>
+          </tr>
+          <tr>
+            <td>Reproductor Multimedia</td>
+            <td>NovaStar Taurus TB60<br><small>Android · REST API puerto 7000</small></td>
+            <td>Edificio Valmy</td>
+            <td>Recibe datos del MTH310 vía RS-485. Publica a VNNOX Cloud. Muestra contenido en pantalla.</td>
+            <td><span class="badge b-hw">RS-485</span> entrada · <span class="badge b-vnnox">LAN/WiFi</span> salida</td>
+          </tr>
+          <tr>
+            <td>Pantalla LED</td>
+            <td>NovaStar LED Display<br><small>06:00–23:59 activa</small></td>
+            <td>Edificio Valmy (fachada / lobby)</td>
+            <td>Muestra el contenido climático generado por rules_engine_v2.py</td>
+            <td><span class="badge b-vnnox">VNNOX</span> control</td>
+          </tr>
+          <tr>
+            <td>Computador de Control</td>
+            <td>Raspberry Pi 4<br><small>Linux · Python 3 · SQLite</small></td>
+            <td>Edificio Valmy (rack / cuarto técnico)</td>
+            <td>Corre todos los scripts del sistema. Almacena base de datos local. Envía datos a DigitalOcean.</td>
+            <td><span class="badge b-vnnox">LAN</span> hacia TB60 · <span class="badge b-api">HTTPS</span> hacia internet</td>
+          </tr>
+          <tr>
+            <td>Servidor en la Nube</td>
+            <td>DigitalOcean Droplet "copa2026"<br><small>Ubuntu · Easypanel · Traefik</small></td>
+            <td>DigitalOcean Cloud</td>
+            <td>Recibe datos del RPi, almacena en PostgreSQL, sirve dashboard en clima.centauroads.com</td>
+            <td><span class="badge b-do">HTTPS · 443</span> público</td>
+          </tr>
+          <tr>
+            <td>Router / Internet</td>
+            <td>Conexión a Internet del Edificio Valmy</td>
+            <td>Edificio Valmy</td>
+            <td>Da acceso al RPi para consultar APIs externas y enviar datos a DigitalOcean</td>
+            <td>IP dinámica o fija <span class="badge b-hw">[CONFIRMAR]</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- SOFTWARE                                    -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section id="software">
+    <h2>Inventario de Software y Scripts</h2>
+
+    <h3 style="margin-bottom:12px;">📍 En el Raspberry Pi</h3>
+    <div class="scripts-grid" style="margin-bottom:24px;">
+
+      <div class="script-card">
+        <div class="script-head sh-rpi">
+          <span class="script-icon">🌡️</span>
+          <div><div class="script-name">sensor_ingest_vnnox.py</div>
+          <div class="script-where">RPi · /home/pi/weather/</div></div>
+        </div>
+        <div class="script-body">
+          <strong>Rol:</strong> Lee el sensor MTH310 desde la VNNOX Cloud API. Si VNNOX no responde, consulta el TB60 directamente en la LAN (puerto 7000).<br><br>
+          <strong>Salida:</strong> Inserta en tabla <code>sensor_readings</code> de SQLite cada 10 min.<br><br>
+          <strong>Ejecución:</strong> <code>*/10 * * * *</code> vía cron o systemd timer.
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="script-head sh-rpi">
+          <span class="script-icon">📡</span>
+          <div><div class="script-name">forecast_module_v2.py</div>
+          <div class="script-where">RPi · /home/pi/weather/</div></div>
+        </div>
+        <div class="script-body">
+          <strong>Rol:</strong> Consulta Open-Meteo ECMWF (gratis, sin key) y Tomorrow.io (API key, 500 calls/día). Obtiene pronóstico de 72 horas de temperatura, humedad y lluvia.<br><br>
+          <strong>Coordenadas:</strong> LAT=10.493012, LON=-66.855609 (Edificio Valmy)<br><br>
+          <strong>Salida:</strong> Tablas <code>fc_temperature</code> y <code>fc_rain</code> en SQLite.<br><br>
+          <strong>Ejecución:</strong> Cada hora.
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="script-head sh-rpi">
+          <span class="script-icon">⚖️</span>
+          <div><div class="script-name">rules_engine_v2.py</div>
+          <div class="script-where">RPi · /home/pi/weather/</div></div>
+        </div>
+        <div class="script-body">
+          <strong>Rol:</strong> Calcula el MAE (Error Absoluto Medio) comparando pronósticos contra datos reales. Selecciona adaptativamente qué fuente usar (Open-Meteo o Tomorrow.io) según rendimiento histórico.<br><br>
+          <strong>Sistema lluvia 2 capas:</strong> Adaptativo (t-24h / t-48h) + Inminente (ECMWF ≥70% en t-6h).<br><br>
+          <strong>Salida:</strong> Tablas <code>mae_log</code> y <code>source_selection</code> en SQLite + contenido para pantalla.
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="script-head sh-rpi">
+          <span class="script-icon">📤</span>
+          <div><div class="script-name">data_pusher.py</div>
+          <div class="script-where">RPi · /home/pi/weather/</div></div>
+        </div>
+        <div class="script-body">
+          <strong>Rol:</strong> Envía los datos del RPi al servidor DigitalOcean via HTTPS POST. Marca los registros enviados con <code>pushed_at</code> para no re-enviar.<br><br>
+          <strong>Auth:</strong> Header <code>X-Weather-Token</code> con token estático (RPI_INGEST_TOKEN en .env).<br><br>
+          <strong>Endpoints destino:</strong> <code>POST /api/ingest/sensor</code>, <code>/forecast</code>, <code>/source-selection</code>
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="script-head sh-rpi">
+          <span class="script-icon">📊</span>
+          <div><div class="script-name">weather_comparison_server.py</div>
+          <div class="script-where">RPi · localhost:8080</div></div>
+        </div>
+        <div class="script-body">
+          <strong>Rol:</strong> Dashboard de monitoreo local Flask con 5 pestañas: lectura actual del sensor, comparación sensor vs pronóstico, motor MAE, pronóstico 48h, y estado del sistema.<br><br>
+          <strong>Acceso:</strong> <code>http://localhost:8080</code> desde la red del Edificio Valmy.<br><br>
+          <strong>No depende de internet</strong> — lee directo de SQLite.
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="script-head sh-vnnox">
+          <span class="script-icon">🗄️</span>
+          <div><div class="script-name">clima_chacao_v2.db</div>
+          <div class="script-where">RPi · SQLite — fuente de verdad local</div></div>
+        </div>
+        <div class="script-body">
+          7 tablas: <code>sensor_readings</code>, <code>fc_temperature</code>, <code>fc_rain</code>, <code>ground_truth_rain</code>, <code>mae_log</code>, <code>source_selection</code>, más logs.<br><br>
+          Todos los scripts del RPi leen y escriben aquí. El <code>data_pusher.py</code> sincroniza hacia PostgreSQL en DigitalOcean.
+        </div>
+      </div>
+
+    </div>
+
+    <h3 style="margin-bottom:12px;">☁️ En DigitalOcean (copa2026)</h3>
+    <div class="scripts-grid">
+
+      <div class="script-card">
+        <div class="script-head sh-do">
+          <span class="script-icon">⚡</span>
+          <div><div class="script-name">Node.js / Express</div>
+          <div class="script-where">DigitalOcean · Easypanel · clima.centauroads.com</div></div>
+        </div>
+        <div class="script-body">
+          Servicio web que expone:<br>
+          • <strong>API Ingest</strong> (POST): recibe datos del RPi con autenticación X-Weather-Token<br>
+          • <strong>API Dashboard</strong> (GET): sirve datos al frontend<br>
+          • <strong>Dashboard HTML</strong>: interfaz web accesible con auth copa2026<br><br>
+          Deploy: <code>git push → GitHub → Easypanel → auto-deploy</code>
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="script-head sh-do">
+          <span class="script-icon">🐘</span>
+          <div><div class="script-name">PostgreSQL</div>
+          <div class="script-where">DigitalOcean · Easypanel DB service</div></div>
+        </div>
+        <div class="script-body">
+          Base de datos centralizada en la nube. Replica el schema de SQLite: mismas 6 tablas pero accesibles desde cualquier lugar con auth.<br><br>
+          <code>DATABASE_URL=postgresql://user:pass@localhost:5432/clima_valmy</code><br><br>
+          Acceso sólo desde dentro del Droplet (no expuesto a internet).
+        </div>
+      </div>
+
+      <div class="script-card">
+        <div class="script-head sh-do">
+          <span class="script-icon">🔒</span>
+          <div><div class="script-name">Traefik + Let's Encrypt</div>
+          <div class="script-where">DigitalOcean · gestionado por Easypanel</div></div>
+        </div>
+        <div class="script-body">
+          Reverse proxy automático. Gestiona certificados SSL gratuitos de Let's Encrypt para <code>clima.centauroads.com</code>.<br><br>
+          No requiere configuración manual — Easypanel lo configura al crear la app con el dominio.<br><br>
+          Puerto 443 (HTTPS) expuesto al público.
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- FLUJOS DE DATOS                             -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section id="flujos">
+    <h2>Flujos de Datos Detallados</h2>
+    <div class="flow-grid">
+
+      <div class="flow-step">
+        <span class="step-num orange">Flujo 1</span>
+        <h4>Sensor → Base de Datos</h4>
+        <p>El MTH310 mide temperatura y humedad cada 10 min. El dato llega al TB60 vía RS-485. El script lo extrae desde la VNNOX Cloud API (o directamente del TB60) y lo graba en SQLite.</p>
+        <div class="flow-arrow">MTH310 → RS-485 → TB60 → VNNOX Cloud → sensor_ingest.py → SQLite:sensor_readings</div>
+      </div>
+
+      <div class="flow-step">
+        <span class="step-num green">Flujo 2</span>
+        <h4>Pronósticos → Base de Datos</h4>
+        <p>Cada hora, forecast_module_v2.py consulta las dos APIs de pronóstico y almacena las predicciones de 72 horas para temperatura, humedad y lluvia.</p>
+        <div class="flow-arrow">Open-Meteo (ECMWF) + Tomorrow.io → forecast_module.py → SQLite:fc_temperature, fc_rain</div>
+      </div>
+
+      <div class="flow-step">
+        <span class="step-num orange">Flujo 3</span>
+        <h4>Ground Truth (ERA5)</h4>
+        <p>Cada día a las 02:00, se descarga el archivo histórico de ERA5 para validar qué llovió realmente (con ~5 días de delay). Es la referencia para calcular el MAE de lluvia.</p>
+        <div class="flow-arrow">Open-Meteo Archive (ERA5) → forecast_module.py → SQLite:ground_truth_rain</div>
+      </div>
+
+      <div class="flow-step">
+        <span class="step-num">Flujo 4</span>
+        <h4>Cálculo MAE y Selección de Fuente</h4>
+        <p>El rules_engine compara pronósticos contra datos reales. Si el MAE de una fuente supera el umbral (0.75) por 3 días seguidos (histéresis), cambia automáticamente la fuente activa.</p>
+        <div class="flow-arrow">SQLite:sensor_readings + fc_* + ground_truth → rules_engine.py → mae_log + source_selection</div>
+      </div>
+
+      <div class="flow-step">
+        <span class="step-num red">Flujo 5</span>
+        <h4>Publicación en Pantalla</h4>
+        <p>Con la fuente seleccionada, el rules_engine genera el contenido climático para la pantalla (temperatura actual, pronóstico de lluvia). Se envía al TB60/VNNOX para mostrar en la pantalla LED.</p>
+        <div class="flow-arrow">source_selection → rules_engine → contenido → TB60/VNNOX → Pantalla LED</div>
+      </div>
+
+      <div class="flow-step">
+        <span class="step-num purple">Flujo 6</span>
+        <h4>Sincronización → DigitalOcean</h4>
+        <p>Cada 10 min, data_pusher.py toma los registros no enviados (pushed_at IS NULL) de SQLite y los POSTea a la API del servidor DigitalOcean con autenticación por token.</p>
+        <div class="flow-arrow">SQLite (pushed_at IS NULL) → data_pusher.py → HTTPS POST → Node.js API → PostgreSQL</div>
+      </div>
+
+      <div class="flow-step">
+        <span class="step-num purple">Flujo 7</span>
+        <h4>Dashboard Web Público</h4>
+        <p>El servidor Node.js en DigitalOcean sirve el dashboard en clima.centauroads.com con HTTPS automático vía Traefik. Requiere autenticación del sistema copa2026.</p>
+        <div class="flow-arrow">PostgreSQL → Node.js GET /api/* → clima.centauroads.com (HTTPS)</div>
+      </div>
+
+      <div class="flow-step">
+        <span class="step-num cyan">Flujo 8</span>
+        <h4>Dashboard Local (monitoreo)</h4>
+        <p>El Flask server en el RPi permite monitorear todo el sistema localmente en localhost:8080 sin necesidad de internet. Muestra sensor vs pronóstico en tiempo real.</p>
+        <div class="flow-arrow">SQLite → Flask weather_comparison_server.py → http://localhost:8080</div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- BASE DE DATOS                               -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section id="bd">
+    <h2>Estructura de Base de Datos (SQLite en RPi / PostgreSQL en DO)</h2>
+    <div class="card">
+      <div class="db-tables">
+        <div class="db-table">
+          <div class="tname">📊 sensor_readings</div>
+          <div class="tcol">id · ts · temperature</div>
+          <div class="tcol">humidity · source</div>
+          <div class="tcol">pushed_at · created_at</div>
+          <div style="font-size:.72rem;color:#15803d;margin-top:6px;">Fuente: MTH310 vía VNNOX/TB60<br>Ciclo: cada 10 min</div>
+        </div>
+        <div class="db-table">
+          <div class="tname">🌡️ fc_temperature</div>
+          <div class="tcol">id · ts · source</div>
+          <div class="tcol">temperature · humidity</div>
+          <div class="tcol">pushed_at · created_at</div>
+          <div style="font-size:.72rem;color:#15803d;margin-top:6px;">Fuente: Open-Meteo + Tomorrow.io<br>Ciclo: cada hora · 72h adelante</div>
+        </div>
+        <div class="db-table">
+          <div class="tname">🌧️ fc_rain</div>
+          <div class="tcol">id · ts · source</div>
+          <div class="tcol">rain_prob · precip_mm</div>
+          <div class="tcol">pushed_at · created_at</div>
+          <div style="font-size:.72rem;color:#15803d;margin-top:6px;">Fuente: Open-Meteo + Tomorrow.io<br>Ciclo: cada hora · 72h adelante</div>
+        </div>
+        <div class="db-table">
+          <div class="tname">📚 ground_truth_rain</div>
+          <div class="tcol">id · ts · precip_mm</div>
+          <div class="tcol">rain_prob · source</div>
+          <div class="tcol">created_at</div>
+          <div style="font-size:.72rem;color:#15803d;margin-top:6px;">Fuente: ERA5 (Open-Meteo Archive)<br>Delay ~5 días · referencia MAE</div>
+        </div>
+        <div class="db-table">
+          <div class="tname">📐 mae_log</div>
+          <div class="tcol">id · date · source</div>
+          <div class="tcol">mae_temp · mae_rain</div>
+          <div class="tcol">n_samples · created_at</div>
+          <div style="font-size:.72rem;color:#15803d;margin-top:6px;">Registro diario del MAE<br>por fuente (ecmwf / tomorrow)</div>
+        </div>
+        <div class="db-table">
+          <div class="tname">⚖️ source_selection</div>
+          <div class="tcol">id · ts · active_source</div>
+          <div class="tcol">reason · mae_ecmwf</div>
+          <div class="tcol">mae_tmrw · created_at</div>
+          <div style="font-size:.72rem;color:#15803d;margin-top:6px;">Fuente activa actual<br>Cambia automáticamente</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- CRONOGRAMA DE EJECUCIÓN AUTOMÁTICA          -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section id="cronograma">
+    <h2>Cronograma de Ejecución Automática (Raspberry Pi)</h2>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <div class="sched-grid">
+        <div class="sched-head">Horario / Cron</div>
+        <div class="sched-head">Script</div>
+        <div class="sched-head">Acción</div>
+        <div class="sched-head">Duración aprox.</div>
+
+        <div class="sched-cell time"><code>*/10 * * * *</code></div>
+        <div class="sched-cell"><code>sensor_ingest_vnnox.py</code></div>
+        <div class="sched-cell">Lee sensor MTH310 de VNNOX Cloud → SQLite</div>
+        <div class="sched-cell">&lt; 5 seg</div>
+
+        <div class="sched-cell time"><code>0 * * * *</code></div>
+        <div class="sched-cell"><code>forecast_module_v2.py</code></div>
+        <div class="sched-cell">Descarga pronóstico 72h de Open-Meteo + Tomorrow.io → SQLite</div>
+        <div class="sched-cell">10–30 seg</div>
+
+        <div class="sched-cell time"><code>5 * * * *</code></div>
+        <div class="sched-cell"><code>rules_engine_v2.py</code></div>
+        <div class="sched-cell">Calcula MAE · selección adaptiva de fuente · genera contenido pantalla</div>
+        <div class="sched-cell">&lt; 15 seg</div>
+
+        <div class="sched-cell time"><code>*/10 * * * *</code></div>
+        <div class="sched-cell"><code>data_pusher.py</code></div>
+        <div class="sched-cell">Envía registros no sincronizados → DigitalOcean via HTTPS</div>
+        <div class="sched-cell">&lt; 10 seg</div>
+
+        <div class="sched-cell time"><code>0 2 * * *</code></div>
+        <div class="sched-cell"><code>forecast_module_v2.py</code><br><small>(modo ERA5)</small></div>
+        <div class="sched-cell">Descarga ERA5 reanalysis de hace 5–7 días → ground_truth_rain</div>
+        <div class="sched-cell">30–60 seg</div>
+
+        <div class="sched-cell time"><code>45 5 * * *</code></div>
+        <div class="sched-cell"><code>rules_engine_v2.py</code><br><small>(pre-apertura)</small></div>
+        <div class="sched-cell">Prepara contenido climático para apertura de pantalla a las 06:00</div>
+        <div class="sched-cell">&lt; 15 seg</div>
+
+        <div class="sched-cell time">Permanente</div>
+        <div class="sched-cell"><code>weather_comparison<br>_server.py</code></div>
+        <div class="sched-cell">Flask dashboard en localhost:8080 para monitoreo local (systemd service)</div>
+        <div class="sched-cell">Servicio continuo</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════════════════ -->
+  <!-- PENDIENTES                                  -->
+  <!-- ═══════════════════════════════════════════ -->
+  <section id="pendientes">
+    <h2>Elementos Pendientes para Implementar</h2>
+    <div class="card" style="padding:0; overflow:hidden;">
+      <table>
+        <thead>
+          <tr><th>#</th><th>Pendiente</th><th>Responsable</th><th>Impacto</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>1</td>
+            <td>Credenciales VNNOX Cloud (usuario, contraseña, Terminal ID del TB60)</td>
+            <td><span class="badge b-vnnox">Antigravity</span></td>
+            <td>Sin esto, sensor_ingest_vnnox.py no puede autenticarse</td>
+          </tr>
+          <tr>
+            <td>2</td>
+            <td>Confirmar endpoint exacto del sensor en VNNOX API (ver puntos del script)</td>
+            <td><span class="badge b-vnnox">Antigravity</span></td>
+            <td>El parseo de la respuesta depende de la versión de VNNOX</td>
+          </tr>
+          <tr>
+            <td>3</td>
+            <td>Confirmar IP fija del TB60 en la red del Edificio Valmy</td>
+            <td><span class="badge b-hw">Instalador</span></td>
+            <td>Necesario para el fallback local del sensor_ingest</td>
+          </tr>
+          <tr>
+            <td>4</td>
+            <td>Crear servicio Node.js en GitHub y configurar en Easypanel</td>
+            <td><span class="badge b-do">Antigravity</span></td>
+            <td>Sin esto, no hay API en DigitalOcean para recibir datos del RPi</td>
+          </tr>
+          <tr>
+            <td>5</td>
+            <td>Generar RPI_INGEST_TOKEN: <code>openssl rand -hex 32</code></td>
+            <td><span class="badge b-do">Antigravity</span></td>
+            <td>Token de seguridad para autenticar data_pusher.py → DO API</td>
+          </tr>
+          <tr>
+            <td>6</td>
+            <td>Configurar DNS A record: <code>clima.centauroads.com → IP del Droplet</code></td>
+            <td><span class="badge b-do">Antigravity</span></td>
+            <td>Traefik no puede emitir SSL sin que el DNS resuelva correctamente</td>
+          </tr>
+          <tr>
+            <td>7</td>
+            <td>Migración SQLite en RPi: añadir columna <code>pushed_at TEXT</code> a tablas existentes</td>
+            <td><span class="badge b-rpi">Dev</span></td>
+            <td>Sin esta columna, data_pusher.py no puede rastrear qué envió</td>
+          </tr>
+          <tr>
+            <td>8</td>
+            <td>Confirmar mecanismo auth copa2026 (JWT secret, endpoint verify)</td>
+            <td><span class="badge b-do">Antigravity</span></td>
+            <td>Middleware de autenticación del dashboard en DigitalOcean</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <strong>Clima Valmy — Arquitectura del Sistema</strong> · Centauro Ads · Edificio Valmy, Chacao, Caracas · LAT 10.493012, LON -66.855609 · Revisión Jun 2026
+</footer>
+
+<script>
+  // Smooth scroll + active nav
+  document.querySelectorAll('nav a').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      document.querySelectorAll('nav a').forEach(x => x.classList.remove('active'));
+      a.classList.add('active');
+      document.querySelector(a.getAttribute('href')).scrollIntoView({behavior:'smooth'});
+    });
+  });
+  // Highlight nav on scroll
+  const sections = document.querySelectorAll('section[id]');
+  window.addEventListener('scroll', () => {
+    let current = '';
+    sections.forEach(s => { if (window.scrollY >= s.offsetTop - 100) current = s.id; });
+    document.querySelectorAll('nav a').forEach(a => {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current);
+    });
+  });
+</script>
+</body>
+</html>
